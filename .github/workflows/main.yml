@@ -36,6 +36,69 @@ jobs:
 
       - run: cargo test --locked --workspace --verbose
 
+  msrv-versions:
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - id: versions
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import re
+          import subprocess
+          import tomllib
+
+          with open("Cargo.toml", "rb") as f:
+              msrv = tomllib.load(f)["package"]["rust-version"].strip()
+
+          msrv_parts = [int(p) for p in msrv.split(".")]
+          msrv_major, msrv_minor = msrv_parts[0], msrv_parts[1]
+
+          rustc_version = subprocess.check_output(["rustc", "--version"], text=True).strip()
+          match = re.search(r"rustc\s+(\d+)\.(\d+)", rustc_version)
+          if not match:
+              raise SystemExit(f"Failed to parse rustc version: {rustc_version!r}")
+          stable_major, stable_minor = int(match.group(1)), int(match.group(2))
+
+          if msrv_major != stable_major or msrv_minor > stable_minor:
+              versions = [msrv]
+          else:
+              versions = [msrv] + [
+                  f"{msrv_major}.{minor}"
+                  for minor in range(msrv_minor + 1, stable_minor + 1)
+              ]
+
+          print(f"MSRV versions: {versions}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"versions={json.dumps(versions)}\n")
+          EOF
+
+  msrv:
+    needs: msrv-versions
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ${{ fromJson(needs.msrv-versions.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo check --locked --all-targets --all-features
+
   # Code from here: https://docs.github.com/en/actions/publishing-packages/publishing-docker-images
   # TODO: Add a step to publish the image to the Docker Hub
   # TODO: Build multiple images for different architectures, see this: https://docs.docker.com/build/ci/github-actions/multi-platform/
