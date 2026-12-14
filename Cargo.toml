@@ -23,7 +23,7 @@ rayon = "1.11.0"
 serde = "1.0.228"
 serde_json = "1.0"
 toml_edit = "0.25.12"
-walkdir = "2.5.0"
+walkdir = "3.1.0"
 
 # musl's default allocator is very slow when used from multiple threads (e.g. rayon)
 #
