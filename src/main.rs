@@ -362,6 +362,17 @@ log = "0.4.14"
     );
 }
 
+// Extract keys from the given toml array.
+#[cfg(test)]
+fn toml_array_keys(table: &toml_edit::Item) -> Vec<&str> {
+    table
+        .as_table()
+        .unwrap()
+        .iter()
+        .map(|(key, _)| key)
+        .collect()
+}
+
 #[test]
 fn test_remove_dependencies_only_from_matching_tables() {
     let manifest =
@@ -385,16 +396,11 @@ fn test_remove_dependencies_only_from_matching_tables() {
     .unwrap();
 
     let stripped_manifest = toml_edit::DocumentMut::from_str(&stripped_manifest).unwrap();
-    let keys = |table: &str| {
-        stripped_manifest[table]
-            .as_table()
-            .unwrap()
-            .iter()
-            .map(|(key, _)| key)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(keys("dependencies"), ["log"]);
-    assert_eq!(keys("build-dependencies"), ["rand"]);
+    assert_eq!(toml_array_keys(&stripped_manifest["dependencies"]), ["log"]);
+    assert_eq!(
+        toml_array_keys(&stripped_manifest["build-dependencies"]),
+        ["rand"]
+    );
 }
 
 #[test]
@@ -421,18 +427,10 @@ rand = "0.8.5"
     .unwrap();
 
     let stripped_manifest = toml_edit::DocumentMut::from_str(&stripped_manifest).unwrap();
-    fn keys(table: &toml_edit::Item) -> Vec<&str> {
-        table
-            .as_table()
-            .unwrap()
-            .iter()
-            .map(|(key, _)| key)
-            .collect()
-    }
     let unix = &stripped_manifest["target"]["cfg(unix)"];
-    assert_eq!(keys(&stripped_manifest["dependencies"]), ["log"]);
-    assert_eq!(keys(&unix["dependencies"]), ["log"]);
-    assert_eq!(keys(&unix["build-dependencies"]), ["rand"]);
+    assert_eq!(toml_array_keys(&stripped_manifest["dependencies"]), ["log"]);
+    assert_eq!(toml_array_keys(&unix["dependencies"]), ["log"]);
+    assert_eq!(toml_array_keys(&unix["build-dependencies"]), ["rand"]);
 }
 
 #[test]
@@ -472,17 +470,9 @@ rand = "0.8.5"
     .unwrap();
 
     let stripped_manifest = toml_edit::DocumentMut::from_str(&stripped_manifest).unwrap();
-    fn keys(table: &toml_edit::Item) -> Vec<&str> {
-        table
-            .as_table()
-            .unwrap()
-            .iter()
-            .map(|(key, _)| key)
-            .collect()
-    }
     let target = &stripped_manifest["target"]["x86_64-unknown-linux-gnu"];
-    assert!(keys(&stripped_manifest["dependencies"]).is_empty());
-    assert_eq!(keys(&target["dependencies"]), ["rand"]);
-    assert_eq!(keys(&target["build-dependencies"]), ["log"]);
-    assert_eq!(keys(&target["dev-dependencies"]), ["rand"]);
+    assert!(toml_array_keys(&stripped_manifest["dependencies"]).is_empty());
+    assert_eq!(toml_array_keys(&target["dependencies"]), ["rand"]);
+    assert_eq!(toml_array_keys(&target["build-dependencies"]), ["log"]);
+    assert_eq!(toml_array_keys(&target["dev-dependencies"]), ["rand"]);
 }
