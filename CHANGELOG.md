@@ -4,6 +4,9 @@
   crate declared both as a normal and a build dependency is only removed from the tables where
   it's unused. The JSON output lists unused build dependencies separately, under `unused_build`
   (#127).
+- Fixed: `--fix` now removes unused dependencies declared for a target named by its triple (for
+  example `[target.x86_64-unknown-linux-gnu.dependencies]`), instead of erroring out. Only
+  `cfg(...)` target tables were handled before.
 
 # 0.10.1 (released on 2026-11-15)
 
