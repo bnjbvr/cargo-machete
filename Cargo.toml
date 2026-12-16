@@ -1,6 +1,7 @@
 [package]
 name = "cargo-machete"
 edition = "2024"
+rust-version = "1.98"
 version = "0.10.1"
 description = "Find unused dependencies with this one weird trick!"
 authors = ["Benjamin Bouvier <benjamin@bouvier.cc>"]
