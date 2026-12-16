@@ -249,15 +249,13 @@ fn get_dependency_tables(
                 let table = v.as_table_like_mut().context(k.to_string())?;
                 matched_tables.push((k, table));
             }
-            // handle dependency tables inside target triples,
+            // Handle dependency tables for a specific target, whether it is selected with a
+            // `cfg(...)` expression or named by its target triple.
             // ex: `target.'cfg(unix)'.dependencies`
-            // https://doc.rust-lang.org/cargo/reference/config.html#configuration-format
+            // ex: `target.x86_64-unknown-linux-gnu.dependencies`
             "target" if top_level => {
                 let target_table = v.as_table_like_mut().context("target")?;
-                for (_, triple_table) in target_table
-                    .iter_mut()
-                    .filter(|(k, _)| k.starts_with("cfg("))
-                {
+                for (_, triple_table) in target_table.iter_mut() {
                     if let Some(t) = triple_table.as_table_like_mut() {
                         let mut triple_deps = get_dependency_tables(t.iter_mut(), false)?;
                         matched_tables.append(&mut triple_deps);
@@ -435,4 +433,56 @@ rand = "0.8.5"
     assert_eq!(keys(&stripped_manifest["dependencies"]), ["log"]);
     assert_eq!(keys(&unix["dependencies"]), ["log"]);
     assert_eq!(keys(&unix["build-dependencies"]), ["rand"]);
+}
+
+#[test]
+fn test_remove_dependencies_from_target_triple_tables() {
+    // Dependencies can be declared for a target named by its triple, not only through a
+    // `cfg(...)` expression: `--fix` must be able to remove those too.
+    let manifest = r#"
+[dependencies]
+log = "0.4.14"
+
+[target.x86_64-unknown-linux-gnu.dependencies]
+log = "0.4.14"
+rand = "0.8.5"
+
+[target.x86_64-unknown-linux-gnu.build-dependencies]
+log = "0.4.14"
+rand = "0.8.5"
+
+[target.x86_64-unknown-linux-gnu.dev-dependencies]
+log = "0.4.14"
+rand = "0.8.5"
+"#;
+
+    let stripped_manifest = remove_dependencies(
+        manifest,
+        &[
+            UnusedDep {
+                name: "log".to_string(),
+                kind: DepKind::Normal,
+            },
+            UnusedDep {
+                name: "rand".to_string(),
+                kind: DepKind::Build,
+            },
+        ],
+    )
+    .unwrap();
+
+    let stripped_manifest = toml_edit::DocumentMut::from_str(&stripped_manifest).unwrap();
+    fn keys(table: &toml_edit::Item) -> Vec<&str> {
+        table
+            .as_table()
+            .unwrap()
+            .iter()
+            .map(|(key, _)| key)
+            .collect()
+    }
+    let target = &stripped_manifest["target"]["x86_64-unknown-linux-gnu"];
+    assert!(keys(&stripped_manifest["dependencies"]).is_empty());
+    assert_eq!(keys(&target["dependencies"]), ["rand"]);
+    assert_eq!(keys(&target["build-dependencies"]), ["log"]);
+    assert_eq!(keys(&target["dev-dependencies"]), ["rand"]);
 }
