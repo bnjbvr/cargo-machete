@@ -29,11 +29,11 @@ pub trait Printer {
     /// Will be called for any base paths specified in [`AnalyzedPaths`], even for those which don't
     /// have unused dependencies.
     fn print_results<'a>(
-        &self,
+        &mut self,
         path: &Path,
         results: &'a [(PackageAnalysis, &'a PathBuf)],
     ) -> anyhow::Result<()>;
 
     /// Print the tail of the analysis, usually a "done" message, and the false positive explainer.
-    fn print_tail(&self, has_unused_dependencies: bool);
+    fn print_tail(&mut self, has_unused_dependencies: bool);
 }
