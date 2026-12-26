@@ -9,14 +9,40 @@ use crate::{
     search_unused::{DepKind, PackageAnalysis},
 };
 
-pub struct JsonPrinter;
+/// JSON structure for a single crate's unused dependencies.
+#[derive(Serialize)]
+struct CrateUnusedDeps {
+    /// The name of the package.
+    package_name: String,
+    /// Path to the Cargo.toml file.
+    manifest_path: String,
+    /// List of unused dependency names, from `[dependencies]` and `[dev-dependencies]`.
+    unused: Vec<String>,
+    /// List of unused dependency names, from `[build-dependencies]`.
+    unused_build: Vec<String>,
+    /// List of dependencies marked as ignored but actually used.
+    ignored_used: Vec<String>,
+}
+
+/// JSON output structure for unused dependencies.
+#[derive(Serialize)]
+struct JsonOutput {
+    /// List of crates with unused dependencies.
+    crates: Vec<CrateUnusedDeps>,
+}
+
+/// Collects the results of every analyzed path and prints them as one JSON document.
+#[derive(Default)]
+pub struct JsonPrinter {
+    crates: Vec<CrateUnusedDeps>,
+}
 
 impl Printer for JsonPrinter {
     fn print_version(&self, version: &str) -> anyhow::Result<()> {
-        /// JSON output structure for unused dependencies.
+        /// JSON output structure for the version.
         #[derive(Serialize)]
         struct VersionOutput<'a> {
-            /// List of crates with unused dependencies.
+            /// Version of the binary.
             version: &'a str,
         }
 
@@ -31,43 +57,12 @@ impl Printer for JsonPrinter {
     }
 
     fn print_results<'a>(
-        &self,
+        &mut self,
         _path: &Path,
         results: &'a [(PackageAnalysis, &'a PathBuf)],
     ) -> anyhow::Result<()> {
-        /// JSON structure for a single crate's unused dependencies.
-        #[derive(Serialize)]
-        struct CrateUnusedDeps {
-            /// The name of the package.
-            package_name: String,
-            /// Path to the Cargo.toml file.
-            manifest_path: String,
-            /// List of unused dependency names, from `[dependencies]` and `[dev-dependencies]`.
-            unused: Vec<String>,
-            /// List of unused dependency names, from `[build-dependencies]`.
-            unused_build: Vec<String>,
-            /// List of dependencies marked as ignored but actually used.
-            ignored_used: Vec<String>,
-        }
-
-        /// JSON output structure for unused dependencies.
-        #[derive(Serialize)]
-        struct JsonOutput {
-            /// List of crates with unused dependencies.
-            crates: Vec<CrateUnusedDeps>,
-        }
-
-        if results.is_empty() {
-            // Render an empty JSON object.
-            println!("{{}}");
-            return Ok(());
-        }
-
-        let mut json_output = JsonOutput {
-            crates: Vec::with_capacity(results.len()),
-        };
-
-        // Collect results for JSON output.
+        // Collect results for JSON output. The document is printed once, after all paths have
+        // been analyzed (see `print_tail`), so stdout always holds a single JSON value.
         for (analysis, path) in results {
             let unused_of_kind = |kind: DepKind| {
                 analysis
@@ -78,7 +73,7 @@ impl Printer for JsonPrinter {
                     .collect()
             };
 
-            json_output.crates.push(CrateUnusedDeps {
+            self.crates.push(CrateUnusedDeps {
                 package_name: analysis.package_name.clone(),
                 manifest_path: path.to_string_lossy().to_string(),
                 unused: unused_of_kind(DepKind::Normal),
@@ -87,12 +82,22 @@ impl Printer for JsonPrinter {
             });
         }
 
-        println!("{}", serde_json::to_string(&json_output)?);
-
         Ok(())
     }
 
-    fn print_tail(&self, _has_unused_dependencies: bool) {
-        // Print nothing.
+    fn print_tail(&mut self, _has_unused_dependencies: bool) {
+        if self.crates.is_empty() {
+            // Render an empty JSON object when no path found unused dependencies.
+            println!("{{}}");
+            return;
+        }
+
+        let json_output = JsonOutput {
+            crates: std::mem::take(&mut self.crates),
+        };
+        match serde_json::to_string(&json_output) {
+            Ok(json) => println!("{json}"),
+            Err(err) => eprintln!("Error: {err}"),
+        }
     }
 }

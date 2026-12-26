@@ -48,7 +48,7 @@ impl Printer for StdoutPrinter {
     }
 
     fn print_results<'a>(
-        &self,
+        &mut self,
         path: &Path,
         results: &'a [(PackageAnalysis, &'a PathBuf)],
     ) -> anyhow::Result<()> {
@@ -86,7 +86,7 @@ impl Printer for StdoutPrinter {
         Ok(())
     }
 
-    fn print_tail(&self, has_unused_dependencies: bool) {
+    fn print_tail(&mut self, has_unused_dependencies: bool) {
         if has_unused_dependencies {
             println!(
                 r#"If you believe cargo-machete has detected an unused dependency incorrectly, you can add the dependency to the list of dependencies to ignore in the `[package.metadata.cargo-machete]` section of the appropriate Cargo.toml.

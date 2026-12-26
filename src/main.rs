@@ -117,8 +117,8 @@ fn run_machete() -> anyhow::Result<bool> {
         argh::from_env()
     };
 
-    let printer: Box<dyn Printer> = if args.json {
-        Box::new(JsonPrinter)
+    let mut printer: Box<dyn Printer> = if args.json {
+        Box::new(JsonPrinter::default())
     } else {
         Box::new(StdoutPrinter {
             quiet: args.quiet,
