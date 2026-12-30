@@ -1,5 +1,9 @@
 # unreleased
 
+- Fixed: without `--with-metadata`, dependencies declared only in target-specific tables (for
+  example `[target.'cfg(unix)'.dependencies]` or `[target.'cfg(unix)'.build-dependencies]`) are
+  now analyzed instead of being silently skipped.
+
 - Added: analyze build dependencies by searching for them in the build script. With `--fix`, a
   crate declared both as a normal and a build dependency is only removed from the tables where
   it's unused. The JSON output lists unused build dependencies separately, under `unused_build`

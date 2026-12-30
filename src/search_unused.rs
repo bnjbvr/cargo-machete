@@ -527,18 +527,36 @@ pub(crate) fn find_unused(
             }
             (normal_deps, build_deps)
         } else {
-            let normal_deps = analysis
+            // Include target-specific tables (e.g. `[target.'cfg(unix)'.dependencies]`), which
+            // `cargo metadata` would report but which aren't part of the top-level tables.
+            // Searching is textual, so a dependency used under any `cfg` still counts as used.
+            let normal_deps: BTreeMap<String, String> = analysis
                 .manifest
                 .dependencies
                 .keys()
+                .chain(
+                    analysis
+                        .manifest
+                        .target
+                        .values()
+                        .flat_map(|target| target.dependencies.keys()),
+                )
                 .map(|k| (k.clone(), k.replace('-', "_")))
                 .collect();
-            let build_deps = analysis
+            let build_deps: BTreeMap<String, String> = analysis
                 .manifest
                 .build_dependencies
                 .keys()
+                .chain(
+                    analysis
+                        .manifest
+                        .target
+                        .values()
+                        .flat_map(|target| target.build_dependencies.keys()),
+                )
                 .map(|k| (k.clone(), k.replace('-', "_")))
                 .collect();
+            // Collecting into a map deduplicates a dependency declared in several tables.
             (normal_deps, build_deps)
         };
 
@@ -1141,6 +1159,24 @@ fn test_multi_key_dep() {
     .expect("no error during processing");
 
     assert_eq!(analysis.unused, &["cc".to_string(), "rand".to_string()]);
+}
+
+#[test]
+fn test_target_deps_without_metadata() {
+    // Target-specific dependencies must be analyzed even without `--with-metadata`: `cc` is only
+    // declared under `[target.'cfg(unix)'.dependencies]` and `rand` only under
+    // `[target.'cfg(unix)'.build-dependencies]`, and neither is used.
+    let analysis = find_unused(
+        &PathBuf::from(TOP_LEVEL).join("./integration-tests/target-deps/Cargo.toml"),
+        None,
+    )
+    .expect("find_unused must return an Ok result")
+    .expect("no error during processing");
+
+    assert_eq!(
+        analysis.unused,
+        &[UnusedDep::normal("cc"), UnusedDep::build("rand")]
+    );
 }
 
 #[test]
