@@ -7,6 +7,7 @@
 - Fixed: `--fix` now removes unused dependencies declared for a target named by its triple (for
   example `[target.x86_64-unknown-linux-gnu.dependencies]`), instead of erroring out. Only
   `cfg(...)` target tables were handled before.
+- Fixed: return 2 when a crate can't be analyzed, as documented, instead of reporting success.
 
 # 0.10.1 (released on 2026-11-15)
 

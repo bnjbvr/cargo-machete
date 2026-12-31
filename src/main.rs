@@ -15,6 +15,7 @@ use anyhow::{Context, bail};
 use rayon::prelude::*;
 use std::env::current_dir;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs, path::PathBuf};
 use toml_edit::{KeyMut, TableLike};
 
@@ -155,6 +156,7 @@ fn run_machete() -> anyhow::Result<bool> {
     let metadata_cache = args.with_metadata.then_some(&metadata_cache);
 
     let mut has_unused_dependencies = false;
+    let has_analysis_errors = AtomicBool::new(false);
 
     // Be resilient in case we can't collect some paths due to errors: don't abort execution, so we
     // can run analysis for paths which didn't cause errors.
@@ -201,6 +203,7 @@ fn run_machete() -> anyhow::Result<bool> {
 
                     Err(err) => {
                         eprintln!("error when handling {}: {:#}", manifest_path.display(), err);
+                        has_analysis_errors.store(true, Ordering::Relaxed);
                         None
                     }
                 },
@@ -232,6 +235,10 @@ fn run_machete() -> anyhow::Result<bool> {
                 .collect::<Vec<_>>()
                 .join("\n")
         );
+    }
+
+    if has_analysis_errors.into_inner() {
+        bail!("some crates couldn't be analyzed");
     }
 
     Ok(has_unused_dependencies)
