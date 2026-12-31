@@ -60,6 +60,9 @@ pub type CachedPackage = (PackageId, Arc<WorkspaceMetadata>);
 
 #[derive(Default)]
 pub struct MetadataCache {
+    /// Whether to pass `--locked` to `cargo metadata`.
+    locked: bool,
+
     /// Maps the canonical path of a manifest to its package and workspace metadata.
     by_manifest: Mutex<HashMap<PathBuf, CachedPackage>>,
 
@@ -78,6 +81,13 @@ fn canonicalize(path: &Path) -> PathBuf {
 }
 
 impl MetadataCache {
+    pub fn new(locked: bool) -> Self {
+        Self {
+            locked,
+            ..Default::default()
+        }
+    }
+
     fn lookup(&self, canonical_manifest_path: &Path) -> Option<CachedPackage> {
         self.by_manifest
             .lock()
@@ -123,11 +133,14 @@ impl MetadataCache {
         #[cfg(test)]
         self.num_cargo_calls.fetch_add(1, Ordering::SeqCst);
 
-        let metadata = cargo_metadata::MetadataCommand::new()
+        let mut command = cargo_metadata::MetadataCommand::new();
+        command
             .features(CargoOpt::AllFeatures)
-            .manifest_path(&manifest_path)
-            //.other_options(["--frozen".to_owned()]) // TODO causes errors in cargo-metadata
-            .exec()?;
+            .manifest_path(&manifest_path);
+        if self.locked {
+            command.other_options(["--locked".to_owned()]);
+        }
+        let metadata = command.exec()?;
 
         let workspace = Arc::new(WorkspaceMetadata::new(metadata));
 

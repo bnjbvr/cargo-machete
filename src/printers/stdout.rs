@@ -100,7 +100,7 @@ ignored = ["prost"]
 
             if !self.with_metadata {
                 println!(
-                    "You can also try running it with the `--with-metadata` flag for better accuracy, though this may modify your Cargo.lock files."
+                    "You can also try running it with the `--with-metadata` flag for better accuracy, though this may modify your Cargo.lock files unless you add `--locked`."
                 );
             }
         }

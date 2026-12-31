@@ -29,3 +29,18 @@ fn test_crate_that_cannot_be_analyzed() {
     let path = create_crate("broken-manifest", "[package]\n");
     assert_eq!(return_code(&[], &path), Some(2));
 }
+
+#[test]
+fn test_locked() {
+    let path = create_crate("no-lock-file", "[package]\nname = \"no-lock-file\"\n");
+    let lock_file = path.join("Cargo.lock");
+
+    assert_eq!(
+        return_code(&["--with-metadata", "--locked"], &path),
+        Some(2)
+    );
+    assert!(!lock_file.exists());
+
+    assert_eq!(return_code(&["--with-metadata"], &path), Some(0));
+    assert!(lock_file.exists());
+}

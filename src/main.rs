@@ -43,6 +43,11 @@ struct MacheteArgs {
     #[argh(switch)]
     with_metadata: bool,
 
+    /// when used with `--with-metadata`, fail if a Cargo.lock file is missing or outdated, instead of
+    /// modifying it.
+    #[argh(switch)]
+    locked: bool,
+
     /// don't analyze anything contained in *any* target/ directories encountered.
     ///
     /// Equivalent to `--skip-patterns target`.
@@ -152,7 +157,7 @@ fn run_machete() -> anyhow::Result<bool> {
     )?;
 
     // Shared across all the analyzed paths, so each workspace is resolved by cargo only once.
-    let metadata_cache = MetadataCache::default();
+    let metadata_cache = MetadataCache::new(args.locked);
     let metadata_cache = args.with_metadata.then_some(&metadata_cache);
 
     let mut has_unused_dependencies = false;

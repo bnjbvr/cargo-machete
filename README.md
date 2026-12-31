@@ -113,7 +113,7 @@ in `ignored` as shown above.
 If there are too many false positives, consider using the `--with-metadata` CLI
 flag, which will call `cargo metadata --all-features` to find final dependency
 names, more accurate dependencies per build type, etc. ⚠ This may modify the
-`Cargo.lock` files in your projects.
+`Cargo.lock` files in your projects; add `--locked` to get an error instead.
 
 ### Renamed crates
 
