@@ -15,6 +15,7 @@ use anyhow::{Context, bail};
 use rayon::prelude::*;
 use std::env::current_dir;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{fs, path::PathBuf};
 use toml_edit::{KeyMut, TableLike};
 
@@ -41,6 +42,11 @@ struct MacheteArgs {
     /// xml). Try it if you get false positives!
     #[argh(switch)]
     with_metadata: bool,
+
+    /// when used with `--with-metadata`, fail if a Cargo.lock file is missing or outdated, instead of
+    /// modifying it.
+    #[argh(switch)]
+    locked: bool,
 
     /// don't analyze anything contained in *any* target/ directories encountered.
     ///
@@ -151,10 +157,11 @@ fn run_machete() -> anyhow::Result<bool> {
     )?;
 
     // Shared across all the analyzed paths, so each workspace is resolved by cargo only once.
-    let metadata_cache = MetadataCache::default();
+    let metadata_cache = MetadataCache::new(args.locked);
     let metadata_cache = args.with_metadata.then_some(&metadata_cache);
 
     let mut has_unused_dependencies = false;
+    let has_analysis_errors = AtomicBool::new(false);
 
     // Be resilient in case we can't collect some paths due to errors: don't abort execution, so we
     // can run analysis for paths which didn't cause errors.
@@ -201,6 +208,7 @@ fn run_machete() -> anyhow::Result<bool> {
 
                     Err(err) => {
                         eprintln!("error when handling {}: {:#}", manifest_path.display(), err);
+                        has_analysis_errors.store(true, Ordering::Relaxed);
                         None
                     }
                 },
@@ -232,6 +240,10 @@ fn run_machete() -> anyhow::Result<bool> {
                 .collect::<Vec<_>>()
                 .join("\n")
         );
+    }
+
+    if has_analysis_errors.into_inner() {
+        bail!("some crates couldn't be analyzed");
     }
 
     Ok(has_unused_dependencies)
